@@ -1,27 +1,44 @@
 name: leader_frontend
-description: A new Flutter project.
+description: "A new Flutter project for Leader Delivery."
 publish_to: 'none'
+
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.10.0 <4.0.0' # تم تصحيح القيد هنا
+  sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  url_launcher: ^6.1.10
-  google_fonts: ^6.1.0
-  http: ^1.1.0
-  shared_preferences: ^2.2.2
 
-  # مكتبات الخرائط (إصدارات متوافقة)
-  flutter_map: ^6.1.0
+  # الأيقونات الافتراضية لنظام iOS
+  cupertino_icons: ^1.0.6
+
+  # مكتبة الخرائط المجانية (OpenStreetMap)
+  flutter_map: ^7.0.2
+
+  # مكتبة الإحداثيات (مهمة جداً لعمل الخرائط)
   latlong2: ^0.9.1
+
+  # مكتبة جوجل ماب (إذا كنت تستخدمها في شاشات أخرى)
+  google_maps_flutter: ^2.5.3
+
+  # مكتبة الاتصال بالإنترنت والـ API
+  http: ^1.2.1
+
+  # مكتبة حفظ البيانات البسيطة (مثل التوكن)
+  shared_preferences: ^2.2.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  
+  # مكتبة قواعد التنسيق (Lints)
   flutter_lints: ^3.0.0
 
 flutter:
   uses-material-design: true
+
+  # إذا كان لديك صور، تأكد من إضافتها هنا مستقبلاً
+  # assets:
+  #   - assets/images/

@@ -1,44 +1,43 @@
 import 'package:flutter/material.dart';
-import '../services/cart_service.dart';
+import '../services/cart_service.dart'; 
 
 class CartDrawer extends StatelessWidget {
-  final CartService cartService;
-  final VoidCallback? onClose; // ✅ أضف هذا
-
-  const CartDrawer({
-    Key? key,
-    required this.cartService,
-    this.onClose, // ✅ أضف هذا
-  }) : super(key: key);
+  const CartDrawer({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final cart = cartService.cartItems;
+    // إنشاء نسخة من الخدمة للوصول للبيانات
+    final cartService = CartService();
+    // استخدام الاسم الصحيح 'items' الموجود في ملف الخدمة
+    final List<String> currentItems = cartService.items; 
 
     return Drawer(
       child: Column(
         children: [
-          DrawerHeader(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Your Cart'),
-                IconButton(
-                  icon: Icon(Icons.close),
-                  onPressed: onClose, // ✅ استخدم الـ callback هنا
-                ),
-              ],
+          // إضافة const هنا لتحسين الأداء (حل خطأ severity: 2)
+          const DrawerHeader(
+            decoration: BoxDecoration(color: Colors.blue),
+            child: Center(
+              child: Text(
+                'سلة الطلبات', 
+                style: TextStyle(color: Colors.white, fontSize: 24)
+              ),
             ),
           ),
           Expanded(
-            child: ListView(
-              children: cart
-                  .map((item) => ListTile(
-                        title: Text(item.name),
-                        subtitle: Text('${item.price}'),
-                      ))
-                  .toList(),
-            ),
+            child: currentItems.isEmpty
+                ? const Center(child: Text('السلة فارغة'))
+                : ListView.builder(
+                    itemCount: currentItems.length,
+                    itemBuilder: (context, index) {
+                      final item = currentItems[index];
+                      return ListTile(
+                        // بما أن القائمة String، نعرض النص مباشرة
+                        title: Text(item),
+                        leading: const Icon(Icons.shopping_cart),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
