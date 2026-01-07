@@ -1,0 +1,32 @@
+name: leader_frontend
+description: A new Flutter project.
+
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  url_launcher: ^6.1.10
+
+  # Fonts & Utilities
+  google_fonts: ^6.0.0
+  http: ^1.1.0
+  shared_preferences: ^2.2.2
+
+  # OpenStreetMap
+  flutter_map: ^6.1.0
+  latlong2: ^0.9.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
