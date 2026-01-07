@@ -1,150 +1,67 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// ⚠️ IP اللابتوب (صحيح)
-const String baseUrl = 'http://192.168.10.85:8000';
-
 class ApiService {
-  /// ==========================
-  /// Token Storage
-  /// ==========================
-  static Future<void> saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('access_token', token);
+  // الرابط الأساسي للباك إند - تم تصحيح الإملاء وتجهيزه للربط
+  static const String baseUrl = 'http://10.0.2.2:3000/api'; 
+
+  // دالة جلب الهيدر مع التوكن للأمان
+  Future<Map<String, String>> _getHeaders() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    String? token = prefs.getString('token');
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
   }
 
-  static Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('access_token');
-  }
-
-  /// ==========================
-  /// Register User (JSON ✔️)
-  /// ==========================
-  static Future<bool> registerUser(
-      String name, String email, String password) async {
-    final url = Uri.parse('$baseUrl/auth/register');
-
-    final response = await http.post(
-      url,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'name': name,
-        'email': email,
-        'password': password,
-      }),
-    );
-
-    if (response.statusCode == 201) return true;
-
-    print('Register error: ${response.body}');
-    return false;
-  }
-
-  /// ==========================
-  /// Login User (FORM DATA ✔️)
-  /// ==========================
-  static Future<bool> loginUser(String email, String password) async {
+  // دالة تسجيل الدخول - تم تصحيح المسار والمنطق
+  Future<http.Response> login(String email, String password) async {
     final url = Uri.parse('$baseUrl/auth/login');
-
-    final response = await http.post(
-      url,
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: {
-        'username': email,
-        'password': password,
-      },
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      await saveToken(data['access_token']);
-      return true;
+    try {
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'password': password,
+        }),
+      );
+      return response;
+    } catch (e) {
+      throw Exception('خطأ في الاتصال بالسيرفر: $e');
     }
-
-    print('Login error: ${response.body}');
-    return false;
   }
 
-  /// ==========================
-  /// Login Driver
-  /// ==========================
-  static Future<bool> loginDriver(String email, String password) async {
-    final url = Uri.parse('$baseUrl/auth/login/driver');
-
-    final response = await http.post(
-      url,
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: {
-        'username': email,
-        'password': password,
-      },
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      await saveToken(data['access_token']);
-      return true;
+  // دالة جلب البيانات العامة (مثل المنتجات)
+  Future<http.Response> getData(String endpoint) async {
+    final url = Uri.parse('$baseUrl/$endpoint');
+    try {
+      final response = await http.get(
+        url,
+        headers: await _getHeaders(),
+      );
+      return response;
+    } catch (e) {
+      throw Exception('تعذر جلب البيانات من $endpoint: $e');
     }
-
-    print('Driver login error: ${response.body}');
-    return false;
   }
 
-  /// ==========================
-  /// Login Restaurant
-  /// ==========================
-  static Future<bool> loginRestaurant(
-      String email, String password) async {
-    final url = Uri.parse('$baseUrl/auth/login/restaurant');
-
-    final response = await http.post(
-      url,
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: {
-        'username': email,
-        'password': password,
-      },
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      await saveToken(data['access_token']);
-      return true;
+  // دالة إرسال البيانات (مثل إنشاء طلب جديد)
+  Future<http.Response> postData(String endpoint, Map<String, dynamic> data) async {
+    final url = Uri.parse('$baseUrl/$endpoint');
+    try {
+      final response = await http.post(
+        url,
+        headers: await _getHeaders(),
+        body: jsonEncode(data),
+      );
+      return response;
+    } catch (e) {
+      throw Exception('تعذر إرسال البيانات إلى $endpoint: $e');
     }
-
-    print('Restaurant login error: ${response.body}');
-    return false;
-  }
-
-  /// ==========================
-  /// Get User Profile
-  /// ==========================
-  static Future<Map<String, dynamic>?> getMe() async {
-    final token = await getToken();
-    if (token == null) return null;
-
-    final url = Uri.parse('$baseUrl/users/me');
-
-    final response = await http.get(
-      url,
-      headers: {
-        'Authorization': 'Bearer $token',
-      },
-    );
-
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    }
-
-    print('Get Me error: ${response.body}');
-    return null;
   }
 }

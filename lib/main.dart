@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
-import 'screens/login_screen.dart';
-import 'services/cart_service.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const LeaderApp());
 }
 
@@ -12,24 +11,15 @@ class LeaderApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CartService cartService = CartService();
-
     return MaterialApp(
+      title: 'Leader Delivery',
       debugShowCheckedModeBanner: false,
-      title: 'ليدر',
       theme: ThemeData(
         primarySwatch: Colors.blue,
-        fontFamily: 'Tajawal',
+        useMaterial3: true,
       ),
-
-      // نقطة البداية
-      initialRoute: '/',
-
-      // تعريف الصفحات
-      routes: {
-        '/': (context) => HomeScreen(cartService: cartService),
-        '/login': (context) => const LoginScreen(),
-      },
+      // التطبيق يبدأ بالشاشة الرئيسية مباشرة
+      home: const HomeScreen(),
     );
   }
 }
