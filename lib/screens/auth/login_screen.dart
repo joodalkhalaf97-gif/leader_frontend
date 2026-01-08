@@ -1,6 +1,62 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
+// --- 1. كلاس الخدمة (API Service) ---
+class ApiService {
+  final String baseUrl = "http://192.168.10.85:8000";
+
+  Future<bool> register({
+    required String name,
+    required String email,
+    required String password,
+    required String type,
+    String? idNumber,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/register'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'name': name,
+          'email': email,
+          'password': password,
+          'user_type': type,
+          'id_number': idNumber,
+        }),
+      ).timeout(const Duration(seconds: 15));
+      return (response.statusCode == 200 || response.statusCode == 201);
+    } catch (e) {
+      print("خطأ تسجيل: $e");
+      return false;
+    }
+  }
+
+  Future<bool> login(String email, String password) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/login'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: {'username': email, 'password': password},
+      ).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('access_token', data['access_token']);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      print("خطأ دخول: $e");
+      return false;
+    }
+  }
+}
+
+// --- 2. واجهة تسجيل الدخول وإنشاء الحساب ---
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -9,25 +65,49 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  bool isLoginMode = true; // للتبديل بين "دخول" و "إنشاء حساب"
-  int loginMethodIndex = 0; // 0 للجوال، 1 للبريد
-  String signUpType = 'مستخدم عادي'; // نوع الحساب الجديد
+  final ApiService _apiService = ApiService();
+  bool isLoginMode = true;
+  int loginMethodIndex = 0; 
+  String signUpType = 'مستخدم عادي';
 
-  // المتحكمات
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _idController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  // التحقق من كلمة المرور (8 أرقام + حرفين على الأقل)
-  String? _validatePassword(String? value) {
-    if (value == null || value.isEmpty) return 'يرجى إدخال كلمة المرور';
-    if (value.length < 10) return 'يجب أن لا تقل عن 10 خانات';
-    int digits = RegExp(r'\d').allMatches(value).length;
-    int letters = RegExp(r'[a-zA-Z]').allMatches(value).length;
-    if (digits < 8 || letters < 2) return 'مطلوب 8 أرقام وحرفين على الأقل';
-    return null;
+  void _handleAuth() async {
+    if (_formKey.currentState!.validate()) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => const Center(child: CircularProgressIndicator()),
+      );
+
+      bool success;
+      if (isLoginMode) {
+        success = await _apiService.login(_identifierController.text, _passwordController.text);
+      } else {
+        success = await _apiService.register(
+          name: _nameController.text,
+          email: _identifierController.text,
+          password: _passwordController.text,
+          type: signUpType,
+          idNumber: signUpType != 'مستخدم عادي' ? _idController.text : null,
+        );
+      }
+
+      if (!mounted) return;
+      Navigator.pop(context); // إغلاق دائرة التحميل
+
+      if (success) {
+        _showOTPDialog();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('فشل العملية: تأكد من السيرفر أو البيانات')),
+        );
+      }
+    }
   }
 
   @override
@@ -41,7 +121,6 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             children: [
               if (isLoginMode) ...[
-                // --- واجهة تسجيل الدخول ---
                 DefaultTabController(
                   length: 2,
                   child: TabBar(
@@ -55,46 +134,41 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 20),
               ] else ...[
-                // --- واجهة إنشاء حساب جديد ---
                 DropdownButtonFormField<String>(
                   value: signUpType,
                   decoration: const InputDecoration(labelText: 'نوع الحساب', border: OutlineInputBorder()),
-                  items: ['مستخدم عادي', 'مندوب', 'مطعم'].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+                  items: ['مستخدم عادي', 'مندوب', 'مطعم']
+                      .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                      .toList(),
                   onChanged: (val) => setState(() => signUpType = val!),
                 ),
                 const SizedBox(height: 15),
-                _buildField(_nameController, signUpType == 'مستخدم عادي' ? 'الاسم' : 'الاسم الحقيقي (كما في الهوية)', Icons.person),
+                _buildField(_nameController, signUpType == 'مستخدم عادي' ? 'الاسم' : 'الاسم التجاري', Icons.person),
                 if (signUpType != 'مستخدم عادي')
-                  _buildField(_idController, 'رقم الهوية الوطنية', Icons.badge, isNumber: true),
+                  _buildField(_idController, 'رقم الهوية / السجل', Icons.badge, isNumber: true),
               ],
 
-              // الحقول المشتركة (تتغير حسب الاختيار)
               _buildField(
                 _identifierController, 
-                (isLoginMode && loginMethodIndex == 0) || (!isLoginMode) ? 'رقم الجوال' : 'البريد الإلكتروني',
-                (isLoginMode && loginMethodIndex == 0) || (!isLoginMode) ? Icons.phone : Icons.email,
-                isNumber: (isLoginMode && loginMethodIndex == 0) || (!isLoginMode)
+                (isLoginMode && loginMethodIndex == 0) ? 'رقم الجوال' : 'البريد الإلكتروني',
+                (isLoginMode && loginMethodIndex == 0) ? Icons.phone : Icons.email,
+                isNumber: (isLoginMode && loginMethodIndex == 0)
               ),
-
-              if (!isLoginMode) // في الإنشاء نحتاج البريد والجوال معاً
-                 _buildField(TextEditingController(), 'البريد الإلكتروني', Icons.email),
 
               TextFormField(
                 controller: _passwordController,
                 obscureText: true,
                 textAlign: TextAlign.right,
                 decoration: const InputDecoration(labelText: 'كلمة المرور', prefixIcon: Icon(Icons.lock), border: OutlineInputBorder()),
-                validator: _validatePassword,
+                validator: (v) => (v == null || v.length < 6) ? 'كلمة المرور قصيرة' : null,
               ),
 
               const SizedBox(height: 25),
               SizedBox(
                 width: double.infinity, height: 50,
                 child: ElevatedButton(
-                  onPressed: () {
-                    if (_formKey.currentState!.validate()) _showOTPDialog();
-                  },
-                  child: Text(isLoginMode ? 'دخول' : 'إنشاء الحساب وتأكيد الكود'),
+                  onPressed: _handleAuth,
+                  child: Text(isLoginMode ? 'دخول' : 'إنشاء حساب $signUpType'),
                 ),
               ),
 
@@ -117,7 +191,7 @@ class _LoginScreenState extends State<LoginScreen> {
         textAlign: TextAlign.right,
         keyboardType: isNumber ? TextInputType.number : TextInputType.text,
         decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon), border: const OutlineInputBorder()),
-        validator: (v) => v!.isEmpty ? 'هذا الحقل مطلوب' : null,
+        validator: (v) => (v == null || v.isEmpty) ? 'الحقل مطلوب' : null,
       ),
     );
   }
@@ -126,14 +200,12 @@ class _LoginScreenState extends State<LoginScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => OTPDialog(
-        target: isLoginMode ? (loginMethodIndex == 0 ? "رقم الجوال" : "البريد") : "الجوال والبريد",
-      ),
+      builder: (context) => OTPDialog(target: _identifierController.text),
     );
   }
 }
 
-// --- كلاس العد التنازلي (دقيقة واحدة) ---
+// --- 3. نافذة تأكيد الكود (OTP) ---
 class OTPDialog extends StatefulWidget {
   final String target;
   const OTPDialog({super.key, required this.target});
@@ -150,13 +222,19 @@ class _OTPDialogState extends State<OTPDialog> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (_seconds > 0) setState(() => _seconds--);
-      else _timer?.cancel();
+      if (_seconds > 0) {
+        if (mounted) setState(() => _seconds--);
+      } else {
+        _timer?.cancel();
+      }
     });
   }
 
   @override
-  void dispose() { _timer?.cancel(); super.dispose(); }
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +243,7 @@ class _OTPDialogState extends State<OTPDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // هنا تم تصحيح الخطأ باستخدام widget.target
           Text('تم إرسال كود التحقق إلى ${widget.target}'),
           const SizedBox(height: 15),
           const TextField(textAlign: TextAlign.center, decoration: InputDecoration(hintText: '* * * *')),
@@ -174,7 +253,7 @@ class _OTPDialogState extends State<OTPDialog> {
       ),
       actions: [
         ElevatedButton(
-          onPressed: _seconds > 0 ? () => Navigator.pop(context) : null,
+          onPressed: () => Navigator.pop(context),
           child: const Text('تأكيد'),
         ),
       ],

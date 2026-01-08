@@ -3,7 +3,6 @@ import 'orders/my_orders_screen.dart';
 import 'settings/settings_screen.dart';
 import 'categories/categories_screen.dart'; // الملف الجديد
 
-
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -53,7 +52,7 @@ class MainAdsScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(15),
         children: [
-          // 1. إعادة صندوق البحث العام في الأعلى
+          // 1. صندوق البحث العام في الأعلى
           TextField(
             textAlign: TextAlign.right,
             decoration: InputDecoration(
@@ -75,17 +74,47 @@ class MainAdsScreen extends StatelessWidget {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
           
-          Container(
-            height: 180,
-            decoration: BoxDecoration(
-              color: Colors.blue[50],
-              borderRadius: BorderRadius.circular(15),
-              image: const DecorationImage(
-                image: NetworkImage('https://via.placeholder.com/400x180?text=Leader+Offers'),
-                fit: BoxFit.cover
-              )
+          // --- تم تعديل هذا الجزء لاستخدام Image.network مع معالجة الأخطاء ---
+          ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: Container(
+              height: 180,
+              width: double.infinity,
+              color: Colors.blue[50], // خلفية احتياطية
+              child: Image.network(
+                'https://via.placeholder.com/400x180?text=Leader+Offers',
+                fit: BoxFit.cover,
+                // معالجة الخطأ في حال فشل التحميل
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    color: Colors.grey[300],
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.image_not_supported, color: Colors.grey, size: 40),
+                        SizedBox(height: 8),
+                        Text(
+                          'تعذر تحميل الإعلان حالياً',
+                          style: TextStyle(color: Colors.grey, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+                // إظهار مؤشر تحميل أثناء جلب الصورة
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.blue,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
+          
           const SizedBox(height: 15),
           const Card(
             child: ListTile(

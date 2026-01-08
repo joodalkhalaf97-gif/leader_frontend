@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'screens/home_screen.dart';
+import 'screens/home_screen.dart'; // الشاشة الرئيسية التي تجمع الأقسام
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
   runApp(const LeaderApp());
 }
 
@@ -15,11 +14,10 @@ class LeaderApp extends StatelessWidget {
       title: 'Leader Delivery',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primarySwatch: Colors.blue,
+        primaryColor: const Color(0xFF0D47A1),
         useMaterial3: true,
       ),
-      // التطبيق يبدأ بالشاشة الرئيسية مباشرة
-      home: const HomeScreen(),
+      home: const HomeScreen(), // العودة مباشرة للشاشة الرئيسية كما في الكوميتات الأولى
     );
   }
 }
